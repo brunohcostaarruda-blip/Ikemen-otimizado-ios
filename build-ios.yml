@@ -1,0 +1,45 @@
+name: Build Ikemen GO iOS
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch ou tag do Ikemen GO"
+        default: "master"
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ikemen-engine/Ikemen-GO
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+      - run: brew install pkg-config git nasm
+      - name: Ajuste de memoria (iOS)
+        run: |
+          printf '%s\n' \
+            'package main' \
+            '' \
+            'import "runtime/debug"' \
+            '' \
+            'func init() {' \
+            '	debug.SetGCPercent(50)' \
+            '}' > src/memoria_ios.go
+      - run: ./build/build.sh iOS
+      - name: Liberar a pasta no app Arquivos
+        run: |
+          mkdir ipa && cd ipa
+          unzip -q ../bin/ikemen-go.ipa
+          for plist in Payload/*.app/Info.plist; do
+            plutil -replace UIFileSharingEnabled -bool true "$plist"
+            plutil -replace LSSupportsOpeningDocumentsInPlace -bool true "$plist"
+          done
+          zip -qry ../ikemen-files.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ikemen-ios
+          path: ikemen-files.ipa
