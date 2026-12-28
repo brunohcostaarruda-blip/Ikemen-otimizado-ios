@@ -1,0 +1,86 @@
+name: Build Ikemen GO iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch ou tag do Ikemen GO"
+        required: true
+        default: "develop"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ikemen-ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - name: Baixar Ikemen GO
+        uses: actions/checkout@v4
+        with:
+          repository: ikemen-engine/Ikemen-GO
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - name: Instalar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache: true
+
+      - name: Instalar dependências
+        run: |
+          brew update
+          brew install pkg-config git nasm libxmp sdl2 molten-vk
+
+      - name: Ajuste de coleta de lixo para iOS
+        run: |
+          cat > src/memoria_ios.go <<'EOF'
+          //go:build ios
+
+          package main
+
+          import "runtime/debug"
+
+          func init() {
+              // Coletas mais frequentes podem reduzir picos de heap.
+              // É um ajuste conservador; o efeito precisa ser medido no aparelho.
+              debug.SetGCPercent(50)
+          }
+          EOF
+          gofmt -w src/memoria_ios.go
+
+      - name: Compilar IPA
+        run: ./build/build.sh iOS
+
+      - name: Habilitar acesso aos arquivos do app
+        run: |
+          test -f bin/ikemen-go.ipa
+          mkdir -p ipa
+          cd ipa
+          unzip -q ../bin/ikemen-go.ipa
+          test -d Payload
+          found=0
+          for plist in Payload/*.app/Info.plist; do
+            test -f "$plist" || continue
+            plutil -replace UIFileSharingEnabled -bool true "$plist"
+            plutil -replace LSSupportsOpeningDocumentsInPlace -bool true "$plist"
+            plutil -lint "$plist"
+            found=1
+          done
+          test "$found" -eq 1
+          zip -qry ../ikemen-files.ipa Payload
+
+      - name: Publicar IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ikemen-ios-ipa
+          path: ikemen-files.ipa
+          if-no-files-found: error
+          retention-days: 7
