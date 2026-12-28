@@ -5,8 +5,7 @@
 - Pasta acessível pelo app Arquivos para chars e stages.
 
 ## Estado
-- `.github/workflows/build-ios.yml` compila o código oficial no GitHub Actions
-  e ativa o compartilhamento de arquivos no Info.plist. AINDA NÃO FOI TESTADO.
+- `.github/workflows/build-ios.yml` agora está no caminho reconhecido pelo GitHub Actions; compila o código oficial, aplica GCPercent=50 no build iOS e ativa o compartilhamento de arquivos no Info.plist. AINDA NÃO FOI TESTADO.
 - Base: https://github.com/ikemen-engine/Ikemen-GO (ver BUILDING.md, seção iOS)
 - App iOS (wrapper): https://github.com/Jesuszilla/ikemen-ios
 
